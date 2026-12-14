@@ -1,28 +1,191 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>COURTSIDE LIVE | NBA Stats</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COURTSIDE LIVE</title>
 <style>
-:root{--bg:#08111f;--panel:#101d30;--panel2:#14243a;--line:#263750;--text:#f3f7fc;--muted:#9fb0c5;--green:#52d69a;--blue:#73a9ff;--yellow:#f5c76a}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% -10%,#1c3657 0,transparent 35%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}header{padding:22px max(18px,calc((100% - 1180px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font-weight:900;letter-spacing:1.5px;font-size:20px}.brand span{color:var(--green)}.tag{font-size:11px;color:var(--green);border:1px solid #28664f;border-radius:99px;padding:4px 9px}main{max-width:1180px;margin:auto;padding:25px 18px 50px}.intro{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:22px}.eyebrow{color:var(--green);font-size:11px;font-weight:800;letter-spacing:1.6px}.intro h1{font-size:clamp(26px,5vw,40px);line-height:1.1;margin:7px 0}.muted{color:var(--muted)}.notice{background:#342a16;border:1px solid #725b2a;color:#f5d99a;padding:11px 13px;border-radius:12px;font-size:12px;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}.card{background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px}.stat-label{font-size:12px;color:var(--muted)}.stat-value{font-size:27px;font-weight:850;margin-top:5px}.section{margin-top:25px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.section h2{font-size:19px;margin:0}.pill{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:4px 8px;border-radius:99px}.games{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.game{display:flex;justify-content:space-between;align-items:center;gap:8px}.team{font-weight:750}.vs{color:var(--muted);font-size:11px}.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px}.table{width:100%;border-collapse:collapse;min-width:590px;background:var(--panel)}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.8px}td{font-size:13px}.rank{color:var(--green);font-weight:800}.bar{height:6px;background:#263750;border-radius:99px;overflow:hidden;min-width:65px}.bar i{display:block;height:100%;background:var(--green);border-radius:99px}.controls{display:flex;flex-wrap:wrap;gap:9px}input,select,button{font:inherit;color:var(--text);background:#0b1728;border:1px solid var(--line);border-radius:10px;padding:10px 12px}button{background:var(--green);color:#062117;font-weight:800;border:0;cursor:pointer}button:hover{filter:brightness(1.06)}.tracker-result{margin-top:12px;padding:12px;border-radius:10px;background:#0b1728;border:1px solid var(--line);color:var(--muted)}.footer{margin-top:30px;border-top:1px solid var(--line);padding-top:17px;color:var(--muted);font-size:11px}.empty{color:var(--muted);padding:20px;text-align:center}@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.games{grid-template-columns:1fr}.intro{display:block}.tag{display:inline-block;margin-top:8px}}@media(max-width:420px){header{align-items:flex-start;flex-direction:column}.grid{gap:9px}.card{padding:13px}.stat-value{font-size:23px}}
-</style></head>
+*{box-sizing:border-box}
+body{margin:0;background:#071426;color:#f5f7fb;font-family:Arial,sans-serif}
+header{padding:22px 16px;background:#0d2038;border-bottom:2px solid #19c783}
+header h1{margin:0;color:#20d997;letter-spacing:2px}
+header p{color:#9fb2c9;margin:7px 0 0}
+main{max-width:1100px;margin:auto;padding:18px}
+h2{color:#20d997;font-size:19px}
+.panel,.game,.player{background:#10243d;border:1px solid #203c5b;border-radius:12px;padding:15px;margin:12px 0}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.game{cursor:pointer;margin:0}
+.game:active{border-color:#20d997}
+.teams{display:flex;justify-content:space-between;gap:10px;font-weight:bold}
+.score{font-size:23px;color:#20d997;margin-top:12px}
+.muted{color:#9fb2c9;font-size:13px}
+input,select,button{padding:12px;border-radius:8px;border:1px solid #294766;background:#0a1a2d;color:white}
+input{width:100%;margin:8px 0}
+button{cursor:pointer;background:#087f5b;border:0;font-weight:bold}
+button:disabled{opacity:.5}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.controls select{flex:1;min-width:130px}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.player{margin:0}
+.player h3{margin:0 0 8px;color:#fff}
+.stats{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.stat{background:#0a1a2d;border-radius:7px;padding:7px;font-size:13px}
+.stat b{color:#20d997}
+#message{color:#f5c66b}
+footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
+</style>
+</head>
 <body>
-<header><div class="brand">COURTSIDE <span>LIVE</span></div><div class="tag">INDEPENDENT NBA STATS PROJECT</div></header>
+<header>
+<h1>COURTSIDE LIVE</h1>
+<p>NBA Statistics & Player Performance Dashboard</p>
+</header>
 <main>
-<div class="intro"><div><div class="eyebrow">BASKETBALL DATA DASHBOARD</div><h1>Player performance, at a glance.</h1><div class="muted">Explore player stats, recent form and consistency.</div></div><div class="pill">DEMO VERSION</div></div>
-<div class="notice"><strong>Demo data:</strong> This preview uses illustrative sample numbers and matchups, not live NBA data. It is not affiliated with or endorsed by the NBA. Live data will be connected only after a suitable data source is configured.</div>
-<div class="grid"><div class="card"><div class="stat-label">Players in demo</div><div class="stat-value">8</div></div><div class="card"><div class="stat-label">Stats tracked</div><div class="stat-value">3</div><div class="stat-label">PTS · REB · AST</div></div><div class="card"><div class="stat-label">Analysis window</div><div class="stat-value">5 / 10 / 20</div><div class="stat-label">Recent games</div></div><div class="card"><div class="stat-label">Data status</div><div class="stat-value" style="color:var(--yellow);font-size:20px">Sample only</div></div></div>
-<section class="section"><div class="section-head"><h2>Featured matchups</h2><span class="pill">Illustrative schedule</span></div><div class="games"><div class="card game"><span class="team">BOSTON</span><span class="vs">VS</span><span class="team">NEW YORK</span></div><div class="card game"><span class="team">LA LAKERS</span><span class="vs">VS</span><span class="team">GOLDEN STATE</span></div><div class="card game"><span class="team">DENVER</span><span class="vs">VS</span><span class="team">PHOENIX</span></div></div></section>
-<section class="section"><div class="section-head"><h2>Player consistency board</h2><span class="pill">Sample analysis · higher score = steadier sample</span></div><div class="controls" style="margin-bottom:12px"><input id="search" type="search" placeholder="Search player or team" aria-label="Search player or team"><select id="category" aria-label="Choose statistic"><option value="pts">Points (PTS)</option><option value="reb">Rebounds (REB)</option><option value="ast">Assists (AST)</option></select><select id="window" aria-label="Choose recent games"><option>Last 5 games</option><option>Last 10 games</option><option>Last 20 games</option></select></div><div class="table-wrap"><table class="table"><thead><tr><th>Rank</th><th>Player</th><th>Team</th><th>Average</th><th>Consistency</th></tr></thead><tbody id="players"></tbody></table></div><p class="muted" style="font-size:11px">The sample consistency score is for interface demonstration only; it is not a prediction or a guarantee of future performance.</p></section>
-<section class="section"><div class="section-head"><h2>Stat milestone tracker</h2><span class="pill">Non-betting feature</span></div><div class="card"><div class="controls"><select id="player"><option>Jayson Tatum</option><option>Jalen Brunson</option><option>Stephen Curry</option><option>LeBron James</option><option>Nikola Jokic</option><option>Kevin Durant</option><option>Anthony Davis</option><option>Devin Booker</option></select><select id="metric"><option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option></select><input id="target" type="number" min="1" value="25" aria-label="Milestone target"><button id="check">Check sample milestone</button></div><div class="tracker-result" id="result" aria-live="polite">Choose a player, stat and target to check the illustrative sample value.</div></div></section>
-<div class="footer">COURTSIDE LIVE is an independent, unofficial basketball statistics project. Team names and player names are used for identification. Sample figures are placeholders and must not be treated as current statistics.</div>
+<section class="panel">
+<h2>NBA GAME SCHEDULE</h2>
+<p class="muted" id="date"></p>
+<p id="message">Loading NBA schedule...</p>
+<div class="games" id="games"></div>
+</section>
+
+<section class="panel">
+<h2>PLAYER STATISTICS</h2>
+<p class="muted">Select a game above to view its player box score.</p>
+<input id="search" placeholder="Search player name..." oninput="renderPlayers()">
+<div class="controls">
+<select id="sort" onchange="renderPlayers()">
+<option value="PTS">Sort by Points</option>
+<option value="REB">Sort by Rebounds</option>
+<option value="AST">Sort by Assists</option>
+<option value="3PT">Sort by 3PT</option>
+<option value="STL">Sort by Steals</option>
+<option value="BLK">Sort by Blocks</option>
+</select>
+<button onclick="loadSchedule()">Refresh</button>
+</div>
+<p id="selected" class="muted">No game selected.</p>
+<div class="players" id="players"></div>
+</section>
 </main>
+<footer>COURTSIDE LIVE • Statistics only • Data provided by BTL DATA</footer>
+
 <script>
-const data=[
-{name:'Jayson Tatum',team:'Boston',pts:28.4,reb:8.1,ast:4.7,score:91},{name:'Jalen Brunson',team:'New York',pts:26.8,reb:3.2,ast:6.9,score:88},{name:'Stephen Curry',team:'Golden State',pts:27.1,reb:4.5,ast:5.2,score:85},{name:'LeBron James',team:'LA Lakers',pts:25.3,reb:7.4,ast:8.1,score:84},{name:'Nikola Jokic',team:'Denver',pts:26.2,reb:12.1,ast:9.0,score:93},{name:'Kevin Durant',team:'Phoenix',pts:27.5,reb:6.8,ast:5.1,score:86},{name:'Anthony Davis',team:'LA Lakers',pts:24.1,reb:12.0,ast:3.4,score:82},{name:'Devin Booker',team:'Phoenix',pts:27.0,reb:4.2,ast:6.3,score:80}
-];
-function render(){const q=document.getElementById('search').value.toLowerCase(),cat=document.getElementById('category').value;const rows=data.filter(p=>(p.name+' '+p.team).toLowerCase().includes(q)).sort((a,b)=>b.score-a.score);document.getElementById('players').innerHTML=rows.map((p,i)=>`<tr><td class="rank">#${i+1}</td><td><strong>${p.name}</strong></td><td>${p.team}</td><td>${p[cat].toFixed(1)}</td><td><div style="display:flex;align-items:center;gap:9px"><div class="bar"><i style="width:${p.score}%"></i></div>${p.score}/100</div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No matching player found.</td></tr>'}
-document.getElementById('search').addEventListener('input',render);document.getElementById('category').addEventListener('change',render);document.getElementById('window').addEventListener('change',()=>{document.getElementById('result').textContent='The selected game window is a display control in this demo; live historical game logs are not connected yet.'});
-document.getElementById('check').addEventListener('click',()=>{const p=data.find(x=>x.name===document.getElementById('player').value),m=document.getElementById('metric').value,t=Number(document.getElementById('target').value);if(!Number.isFinite(t)||t<=0){document.getElementById('result').textContent='Enter a target greater than zero.';return}document.getElementById('result').textContent=`${p.name}: illustrative ${m.toUpperCase()} average ${p[m].toFixed(1)}. Target: ${t}. This is a sample average comparison, not a live game status.`});render();
-</script></body></html>
+const API="https://courtside-live-api.venturilloprecious.workers.dev";
+let allPlayers=[];
+let selectedGame=null;
+
+document.getElementById("date").textContent=
+"Schedule date: "+new Date().toLocaleDateString();
+
+async function loadSchedule(){
+const message=document.getElementById("message");
+message.textContent="Loading NBA schedule...";
+try{
+const response=await fetch(API+"/slate");
+if(!response.ok) throw new Error("Schedule request failed");
+const data=await response.json();
+const games=data.games||[];
+document.getElementById("games").innerHTML="";
+if(!games.length){
+message.textContent="No games found for this schedule.";
+return;
+}
+message.textContent=games.length+" games found.";
+games.forEach(game=>{
+const card=document.createElement("div");
+card.className="game";
+const away=game.away||{};
+const home=game.home||{};
+card.innerHTML=`
+<div class="teams">
+<span>${away.abbr||""} ${away.name||""}</span>
+<span>${away.score??"-"}</span>
+</div>
+<div class="teams">
+<span>${home.abbr||""} ${home.name||""}</span>
+<span>${home.score??"-"}</span>
+</div>
+<div class="score">${game.detail||game.state||"Scheduled"}</div>
+<p class="muted">Game ID: ${game.id}</p>
+`;
+card.onclick=()=>loadGame(game.id,game);
+document.getElementById("games").appendChild(card);
+});
+}catch(error){
+message.textContent="Unable to load schedule. Please refresh and try again.";
+}
+}
+
+async function loadGame(id,game){
+selectedGame=game;
+document.getElementById("selected").textContent="Loading player statistics...";
+document.getElementById("players").innerHTML="";
+try{
+const response=await fetch(API+"/game?event="+encodeURIComponent(id));
+if(!response.ok) throw new Error("Box score request failed");
+const data=await response.json();
+const box=data.box_score||{};
+allPlayers=[];
+(box.players||[]).forEach(team=>{
+(team.athletes||[]).forEach(player=>{
+if(player.dnp||!player.stats||!player.stats.length)return;
+const values={};
+team.columns.forEach((column,index)=>{
+values[column]=player.stats[index]??"";
+});
+allPlayers.push({
+name:player.name,
+team:team.abbr,
+position:player.position,
+values
+});
+});
+});
+document.getElementById("selected").textContent=
+(box.game?.away?.name||"Away")+" vs "+(box.game?.home?.name||"Home");
+renderPlayers();
+}catch(error){
+document.getElementById("selected").textContent=
+"Unable to load player statistics. Please try again.";
+}
+}
+
+function renderPlayers(){
+const query=document.getElementById("search").value.toLowerCase();
+const sort=document.getElementById("sort").value;
+const container=document.getElementById("players");
+container.innerHTML="";
+const filtered=allPlayers.filter(p=>p.name.toLowerCase().includes(query));
+filtered.sort((a,b)=>
+(number(b.values[sort])-number(a.values[sort]))
+);
+if(!filtered.length){
+container.innerHTML='<p class="muted">No player statistics to display. Select a game first.</p>';
+return;
+}
+filtered.forEach(player=>{
+const v=player.values;
+const card=document.createElement("div");
+card.className="player";
+card.innerHTML=`
+<h3>${player.name}</h3>
+<p class="muted">${player.team} • ${player.position||""}</p>
+<div class="stats">
+${["MIN","PTS","REB","AST","3PT","STL","BLK","FG","FT","+/-"].map(key=>
+`<span class="stat">${key}: <b>${v[key]||"0"}</b></span>`
+).join("")}
+</div>`;
+container.appendChild(card);
+});
+}
+
+function number(value){
+const parsed=parseFloat(String(value||"0").replace("+",""));
+return Number.isFinite(parsed)?parsed:0;
+}
+
+loadSchedule();
+</script>
+</body>
+  </html>
+  
