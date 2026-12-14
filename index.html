@@ -39,7 +39,6 @@ input{width:100%;margin:8px 0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:13px}
 .stat{background:#071426;border-radius:8px;padding:9px 5px;text-align:center;font-size:12px;color:#9fb2c9}
 .stat b{display:block;color:#20d997;font-size:17px;margin-top:4px}
-.section-title{margin-top:22px;color:#20d997}
 footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
 @media(max-width:500px){
 main{padding:10px}
@@ -57,7 +56,7 @@ header h1{font-size:23px}
 <main>
 <section class="panel">
 <h2>NBA GAME SCHEDULE</h2>
-<p class="muted" id="dateLabel"></p>
+<p class="muted" id="dateLabel">Philippine Time</p>
 
 <div class="tabs">
 <button id="recentTab" onclick="changeRange('recent')">Recent</button>
@@ -98,35 +97,38 @@ header h1{font-size:23px}
 </section>
 </main>
 
-<footer>COURTSIDE LIVE • NBA Statistics</footer>
+<footer>COURTSIDE LIVE • NBA Statistics • Philippine Time</footer>
 
 <script>
 const API="https://courtside-live-api.venturilloprecious.workers.dev";
 const ESPN="https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/";
+const TZ="Asia/Manila";
 
 let allPlayers=[];
 let rosterCache={};
+let slateCache={};
 let activeRange="today";
 let customDate=null;
 let requestVersion=0;
 
-function dateString(d){
-return d.getFullYear()+
-String(d.getMonth()+1).padStart(2,"0")+
-String(d.getDate()).padStart(2,"0");
+function localToday(){
+return new Intl.DateTimeFormat("en-CA",{
+timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"
+}).format(new Date());
 }
 
-function localToday(){
-const d=new Date();
-return d.getFullYear()+"-"+
-String(d.getMonth()+1).padStart(2,"0")+"-"+
-String(d.getDate()).padStart(2,"0");
+function dateKey(date){
+return date.replaceAll("-","");
 }
 
 function addDays(date,amount){
-const d=new Date(date+"T12:00:00");
-d.setDate(d.getDate()+amount);
-return d;
+const [y,m,d]=date.split("-").map(Number);
+const value=new Date(Date.UTC(y,m-1,d+amount,12));
+return value.toISOString().slice(0,10);
+}
+
+function nbaDateForPht(date,offset){
+return dateKey(addDays(date,offset));
 }
 
 function clean(value){
@@ -139,71 +141,83 @@ function normalize(name){
 return String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 }
 
-async function getRoster(abbr){
-const key=String(abbr||"").toLowerCase();
-if(!key)return {};
-if(rosterCache[key])return rosterCache[key];
-
-rosterCache[key]=(async()=>{
-try{
-const response=await fetch(ESPN+encodeURIComponent(key)+"/roster?limit=500");
-if(!response.ok)throw new Error("Roster unavailable");
-const data=await response.json();
-let athletes=data.athletes||[];
-let flat=[];
-
-athletes.forEach(item=>{
-if(Array.isArray(item.items)){
-flat.push(...item.items);
-}else if(Array.isArray(item.athletes)){
-flat.push(...item.athletes);
-}else{
-flat.push(item);
-}
-});
-
-const map={};
-flat.forEach(p=>{
-const name=p.displayName||p.fullName||p.name||"";
-const photo=p.headshot?.href||p.headshot||p.headshot_href||"";
-if(name&&photo)map[normalize(name)]=photo;
-});
-return map;
-}catch(error){
-return {};
-}
-})();
-return rosterCache[key];
+function phtDate(iso){
+if(!iso)return "";
+return new Intl.DateTimeFormat("en-CA",{
+timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"
+}).format(new Date(iso));
 }
 
-async function fetchSlate(date){
+function phtTime(iso){
+if(!iso)return "Time unavailable";
+return new Date(iso).toLocaleString("en-PH",{
+timeZone:TZ,month:"short",day:"numeric",
+hour:"numeric",minute:"2-digit",hour12:true
+})+" PHT";
+}
+
+async function getSlate(date){
+if(!slateCache[date]){
+slateCache[date]=(async()=>{
 const response=await fetch(API+"/slate?date="+date);
-if(!response.ok)throw new Error("Schedule unavailable");
+if(!response.ok)throw new Error("Schedule request failed");
 const data=await response.json();
 return data.games||[];
+})();
+}
+try{
+return await slateCache[date];
+}catch(error){
+delete slateCache[date];
+throw error;
+}
 }
 
-async function fetchDateRange(startOffset,endOffset){
-const today=localToday();
-const dates=[];
+async function fetchPhtDate(date){
+const previous=nbaDateForPht(date,-1);
+const same=nbaDateForPht(date,0);
 
-for(let i=startOffset;i<=endOffset;i++){
+const results=await Promise.allSettled([
+getSlate(previous),
+getSlate(same)
+]);
+
+const games=[];
+results.forEach(result=>{
+if(result.status==="fulfilled")games.push(...result.value);
+});
+
+const unique=new Map();
+games.forEach(game=>{
+if(game.id&&game.start&&phtDate(game.start)===date){
+unique.set(String(game.id),game);
+}
+});
+
+return [...unique.values()].sort((a,b)=>
+new Date(a.start)-new Date(b.start)
+);
+}
+
+async function fetchRange(start,end){
+const dates=[];
+const today=localToday();
+
+for(let i=start;i<=end;i++){
 dates.push(addDays(today,i));
 }
 
 const results=[];
-for(let i=0;i<dates.length;i+=4){
-const batch=dates.slice(i,i+4);
-const batchResults=await Promise.all(batch.map(async d=>{
-const date=dateString(d);
+for(let i=0;i<dates.length;i+=3){
+const batch=dates.slice(i,i+3);
+const values=await Promise.all(batch.map(async date=>{
 try{
-const games=await fetchSlate(date);
-return games.map(game=>({...game,scheduleDate:date}));
+return await fetchPhtDate(date);
 }catch(error){
 return [];
 }
 }));
-results.push(...batchResults.flat());
+results.push(...values.flat());
 }
 return results;
 }
@@ -220,7 +234,7 @@ const message=document.getElementById("message");
 container.innerHTML="";
 
 if(!games.length){
-message.textContent="No games found for this date range.";
+message.textContent="No games found for this Philippine date. Try another date.";
 return;
 }
 
@@ -229,17 +243,15 @@ message.textContent=games.length+" games found.";
 games.forEach(game=>{
 const card=document.createElement("div");
 card.className="game";
+
 const away=game.away||{};
 const home=game.home||{};
-const date=game.scheduleDate||"";
-const formattedDate=date.length===8?
-date.slice(4,6)+"/"+date.slice(6,8)+"/"+date.slice(0,4):"";
 
 card.innerHTML=`
-<div class="muted">${clean(formattedDate)}</div>
+<div class="muted">${clean(phtTime(game.start))}</div>
 <div class="teams"><span>${clean(away.abbr)} ${clean(away.name)}</span><span>${clean(away.score??"-")}</span></div>
 <div class="teams"><span>${clean(home.abbr)} ${clean(home.name)}</span><span>${clean(home.score??"-")}</span></div>
-<div class="score">${clean(game.detail||game.state||"Scheduled")}</div>
+<div class="score">${clean(game.state==="pre"?"Scheduled":game.detail||game.state||"Game")}</div>
 <p class="muted">Tap to view players</p>`;
 
 card.onclick=()=>loadGame(game.id,game);
@@ -250,8 +262,8 @@ container.appendChild(card);
 async function changeRange(range){
 activeRange=range;
 customDate=null;
-updateTabs();
 document.getElementById("scheduleDate").value=localToday();
+updateTabs();
 await loadSchedule();
 }
 
@@ -266,24 +278,22 @@ let games=[];
 let label="";
 
 if(customDate){
-const d=new Date(customDate+"T12:00:00");
-games=await fetchSlate(dateString(d));
-games=games.map(game=>({...game,scheduleDate:dateString(d)}));
-label="Selected date: "+d.toLocaleDateString();
+games=await fetchPhtDate(customDate);
+label="Selected date: "+customDate+" (Philippine Time)";
 }else if(activeRange==="today"){
 const date=localToday();
-games=await fetchSlate(dateString(new Date(date+"T12:00:00")));
-games=games.map(game=>({...game,scheduleDate:dateString(new Date(date+"T12:00:00"))}));
-label="Today's NBA schedule";
+games=await fetchPhtDate(date);
+label="Today's games in the Philippines: "+date;
 }else if(activeRange==="recent"){
-games=await fetchDateRange(-3,-1);
-label="Games from the previous 3 days";
+games=await fetchRange(-3,-1);
+label="Recent games • Previous 3 Philippine days";
 }else{
-games=await fetchDateRange(1,14);
-label="Upcoming games for the next 14 days";
+games=await fetchRange(1,14);
+label="Upcoming games • Next 14 Philippine days";
 }
 
 if(version!==requestVersion)return;
+
 document.getElementById("dateLabel").textContent=label;
 showGames(games);
 }catch(error){
@@ -293,20 +303,19 @@ message.textContent="Unable to load schedule. Please refresh.";
 }
 
 function loadCustomDate(){
-customDate=document.getElementById("scheduleDate").value;
-if(!customDate)return;
-updateTabs();
+const value=document.getElementById("scheduleDate").value;
+if(!value)return;
+customDate=value;
 activeRange="custom";
+updateTabs();
 loadSchedule();
 }
 
 function shiftDate(amount){
 const input=document.getElementById("scheduleDate");
 const base=input.value||localToday();
-const d=addDays(base,amount);
-input.value=d.getFullYear()+"-"+
-String(d.getMonth()+1).padStart(2,"0")+"-"+
-String(d.getDate()).padStart(2,"0");
+const date=addDays(base,amount);
+input.value=date;
 loadCustomDate();
 }
 
@@ -318,6 +327,40 @@ updateTabs();
 loadSchedule();
 }
 
+async function getRoster(abbr){
+const key=String(abbr||"").toLowerCase();
+if(!key)return {};
+if(rosterCache[key])return rosterCache[key];
+
+rosterCache[key]=(async()=>{
+try{
+const response=await fetch(ESPN+encodeURIComponent(key)+"/roster?limit=500");
+if(!response.ok)throw new Error("Roster unavailable");
+
+const data=await response.json();
+const athletes=data.athletes||[];
+const flat=[];
+
+athletes.forEach(item=>{
+if(Array.isArray(item.items))flat.push(...item.items);
+else if(Array.isArray(item.athletes))flat.push(...item.athletes);
+else flat.push(item);
+});
+
+const map={};
+flat.forEach(player=>{
+const name=player.displayName||player.fullName||player.name||"";
+const photo=player.headshot?.href||player.headshot||player.headshot_href||"";
+if(name&&photo)map[normalize(name)]=photo;
+});
+return map;
+}catch(error){
+return {};
+}
+})();
+return rosterCache[key];
+}
+
 async function loadGame(id,game){
 document.getElementById("selected").textContent="Loading player statistics and photos...";
 document.getElementById("players").innerHTML="";
@@ -325,10 +368,10 @@ allPlayers=[];
 
 try{
 const response=await fetch(API+"/game?event="+encodeURIComponent(id));
-if(!response.ok)throw new Error();
+if(!response.ok)throw new Error("Game data unavailable");
+
 const data=await response.json();
 const teams=data.box_score?.players||[];
-
 const rosters=await Promise.all(teams.map(team=>getRoster(team.abbr)));
 
 teams.forEach((team,index)=>{
@@ -340,14 +383,11 @@ const values={};
 values[column]=player.stats[i]??"";
 });
 
-const roster=rosters[index]||{};
-const photo=roster[normalize(player.name)]||"";
-
 allPlayers.push({
 name:player.name,
 team:team.abbr,
-position:player.position,
-photo,
+position:player.position||"",
+photo:(rosters[index]||{})[normalize(player.name)]||"",
 values
 });
 });
@@ -374,8 +414,13 @@ const sort=document.getElementById("sort").value;
 const container=document.getElementById("players");
 container.innerHTML="";
 
-const filtered=allPlayers.filter(p=>p.name.toLowerCase().includes(query));
-filtered.sort((a,b)=>number(b.values[sort])-number(a.values[sort]));
+const filtered=allPlayers.filter(player=>
+player.name.toLowerCase().includes(query)
+);
+
+filtered.sort((a,b)=>
+number(b.values[sort])-number(a.values[sort])
+);
 
 if(!filtered.length){
 container.innerHTML='<p class="muted">Select a game to see player cards.</p>';
@@ -405,7 +450,9 @@ ${["PTS","REB","AST","3PT","STL","BLK","MIN","FG","FT"].map(key=>
 </div>
 </div>`;
 
-if(!player.photo)card.querySelector(".photo-fallback").style.display="block";
+if(!player.photo){
+card.querySelector(".photo-fallback").style.display="block";
+}
 container.appendChild(card);
 });
 }
