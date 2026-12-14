@@ -8,22 +8,26 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#071426;color:#f5f7fb;font-family:Arial,sans-serif}
-header{padding:22px 16px;background:#0d2038;border-bottom:2px solid #19c783}
-header h1{margin:0;color:#20d997;letter-spacing:2px}
+header{padding:24px 18px;background:linear-gradient(120deg,#0d2038,#102c49);border-bottom:2px solid #19c783}
+header h1{margin:0;color:#20d997;letter-spacing:2px;font-size:27px}
 header p,.muted{color:#9fb2c9}
-main{max-width:1100px;margin:auto;padding:18px}
+main{max-width:1150px;margin:auto;padding:18px}
 h2{color:#20d997;font-size:19px}
-.panel{background:#10243d;border:1px solid #203c5b;border-radius:12px;padding:15px;margin:12px 0}
-.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-.game{background:#0a1a2d;border:1px solid #294766;border-radius:10px;padding:14px;cursor:pointer}
-.game:hover{border-color:#20d997}
-.teams{display:flex;justify-content:space-between;gap:8px;margin:7px 0;font-weight:bold}
-.score{color:#20d997;margin-top:10px}
-input,select,button{padding:12px;border-radius:8px;border:1px solid #294766;background:#0a1a2d;color:white}
-input{width:100%;margin:8px 0}
+.panel{background:#10243d;border:1px solid #203c5b;border-radius:14px;padding:16px;margin:14px 0}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,input,select{padding:12px;border-radius:8px;border:1px solid #294766;background:#0a1a2d;color:white}
 button{cursor:pointer;background:#087f5b;border:0;font-weight:bold}
-.controls{display:flex;gap:8px;flex-wrap:wrap}
-.controls select{flex:1;min-width:140px}
+button.active{background:#20d997;color:#071426}
+input{width:100%;margin:8px 0}
+.controls input{flex:1;min-width:145px;margin:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tabs button{background:#0a1a2d;border:1px solid #294766}
+.tabs button.active{background:#20d997;color:#071426;border-color:#20d997}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.game{background:#0a1a2d;border:1px solid #294766;border-radius:11px;padding:14px;cursor:pointer}
+.game:hover{border-color:#20d997}
+.teams{display:flex;justify-content:space-between;gap:8px;margin:8px 0;font-weight:bold}
+.score{color:#20d997;margin-top:10px}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px;margin-top:15px}
 .player{background:linear-gradient(145deg,#142d49,#0a1a2d);border:1px solid #294766;border-radius:15px;overflow:hidden}
 .photo-area{height:210px;background:linear-gradient(145deg,#183958,#071426);display:flex;justify-content:center;align-items:end;position:relative}
@@ -35,7 +39,13 @@ button{cursor:pointer;background:#087f5b;border:0;font-weight:bold}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:13px}
 .stat{background:#071426;border-radius:8px;padding:9px 5px;text-align:center;font-size:12px;color:#9fb2c9}
 .stat b{display:block;color:#20d997;font-size:17px;margin-top:4px}
+.section-title{margin-top:22px;color:#20d997}
 footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
+@media(max-width:500px){
+main{padding:10px}
+.panel{padding:12px}
+header h1{font-size:23px}
+}
 </style>
 </head>
 <body>
@@ -43,10 +53,25 @@ footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
 <h1>COURTSIDE LIVE</h1>
 <p>NBA Statistics & Player Performance Dashboard</p>
 </header>
+
 <main>
 <section class="panel">
 <h2>NBA GAME SCHEDULE</h2>
-<p class="muted" id="date"></p>
+<p class="muted" id="dateLabel"></p>
+
+<div class="tabs">
+<button id="recentTab" onclick="changeRange('recent')">Recent</button>
+<button id="todayTab" class="active" onclick="changeRange('today')">Today</button>
+<button id="upcomingTab" onclick="changeRange('upcoming')">Upcoming</button>
+</div>
+
+<div class="controls">
+<button onclick="shiftDate(-1)">← Previous Day</button>
+<input type="date" id="scheduleDate" onchange="loadCustomDate()">
+<button onclick="shiftDate(1)">Next Day →</button>
+<button onclick="goToday()">Today</button>
+</div>
+
 <p id="message">Loading NBA schedule...</p>
 <div class="games" id="games"></div>
 </section>
@@ -54,7 +79,9 @@ footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
 <section class="panel">
 <h2>PLAYER CARDS</h2>
 <p class="muted">Select a game to view player photos and statistics.</p>
+
 <input id="search" placeholder="Search player name..." oninput="renderPlayers()">
+
 <div class="controls">
 <select id="sort" onchange="renderPlayers()">
 <option value="PTS">Sort by Points</option>
@@ -63,22 +90,44 @@ footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
 <option value="STL">Sort by Steals</option>
 <option value="BLK">Sort by Blocks</option>
 </select>
-<button onclick="loadSchedule()">Refresh</button>
+<button onclick="loadSchedule()">Refresh Schedule</button>
 </div>
+
 <p id="selected" class="muted">No game selected.</p>
 <div class="players" id="players"></div>
 </section>
 </main>
+
 <footer>COURTSIDE LIVE • NBA Statistics</footer>
 
 <script>
 const API="https://courtside-live-api.venturilloprecious.workers.dev";
 const ESPN="https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/";
+
 let allPlayers=[];
 let rosterCache={};
+let activeRange="today";
+let customDate=null;
+let requestVersion=0;
 
-document.getElementById("date").textContent=
-"Date: "+new Date().toLocaleDateString();
+function dateString(d){
+return d.getFullYear()+
+String(d.getMonth()+1).padStart(2,"0")+
+String(d.getDate()).padStart(2,"0");
+}
+
+function localToday(){
+const d=new Date();
+return d.getFullYear()+"-"+
+String(d.getMonth()+1).padStart(2,"0")+"-"+
+String(d.getDate()).padStart(2,"0");
+}
+
+function addDays(date,amount){
+const d=new Date(date+"T12:00:00");
+d.setDate(d.getDate()+amount);
+return d;
+}
 
 function clean(value){
 return String(value??"").replace(/[&<>"']/g,c=>({
@@ -87,12 +136,12 @@ return String(value??"").replace(/[&<>"']/g,c=>({
 }
 
 function normalize(name){
-return String(name||"").toLowerCase()
-.replace(/[^a-z0-9]/g,"");
+return String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 }
 
 async function getRoster(abbr){
-const key=abbr.toLowerCase();
+const key=String(abbr||"").toLowerCase();
+if(!key)return {};
 if(rosterCache[key])return rosterCache[key];
 
 rosterCache[key]=(async()=>{
@@ -106,6 +155,8 @@ let flat=[];
 athletes.forEach(item=>{
 if(Array.isArray(item.items)){
 flat.push(...item.items);
+}else if(Array.isArray(item.athletes)){
+flat.push(...item.athletes);
 }else{
 flat.push(item);
 }
@@ -115,9 +166,7 @@ const map={};
 flat.forEach(p=>{
 const name=p.displayName||p.fullName||p.name||"";
 const photo=p.headshot?.href||p.headshot||p.headshot_href||"";
-if(name&&photo){
-map[normalize(name)]=photo;
-}
+if(name&&photo)map[normalize(name)]=photo;
 });
 return map;
 }catch(error){
@@ -127,61 +176,173 @@ return {};
 return rosterCache[key];
 }
 
-async function loadSchedule(){
-const message=document.getElementById("message");
-message.textContent="Loading NBA schedule...";
-document.getElementById("games").innerHTML="";
-try{
-const response=await fetch(API+"/slate");
-if(!response.ok)throw new Error();
+async function fetchSlate(date){
+const response=await fetch(API+"/slate?date="+date);
+if(!response.ok)throw new Error("Schedule unavailable");
 const data=await response.json();
-const games=data.games||[];
+return data.games||[];
+}
+
+async function fetchDateRange(startOffset,endOffset){
+const today=localToday();
+const dates=[];
+
+for(let i=startOffset;i<=endOffset;i++){
+dates.push(addDays(today,i));
+}
+
+const results=[];
+for(let i=0;i<dates.length;i+=4){
+const batch=dates.slice(i,i+4);
+const batchResults=await Promise.all(batch.map(async d=>{
+const date=dateString(d);
+try{
+const games=await fetchSlate(date);
+return games.map(game=>({...game,scheduleDate:date}));
+}catch(error){
+return [];
+}
+}));
+results.push(...batchResults.flat());
+}
+return results;
+}
+
+function updateTabs(){
+document.getElementById("recentTab").classList.toggle("active",activeRange==="recent");
+document.getElementById("todayTab").classList.toggle("active",activeRange==="today");
+document.getElementById("upcomingTab").classList.toggle("active",activeRange==="upcoming");
+}
+
+function showGames(games){
+const container=document.getElementById("games");
+const message=document.getElementById("message");
+container.innerHTML="";
+
 if(!games.length){
-message.textContent="No games found.";
+message.textContent="No games found for this date range.";
 return;
 }
+
 message.textContent=games.length+" games found.";
+
 games.forEach(game=>{
 const card=document.createElement("div");
 card.className="game";
 const away=game.away||{};
 const home=game.home||{};
+const date=game.scheduleDate||"";
+const formattedDate=date.length===8?
+date.slice(4,6)+"/"+date.slice(6,8)+"/"+date.slice(0,4):"";
+
 card.innerHTML=`
+<div class="muted">${clean(formattedDate)}</div>
 <div class="teams"><span>${clean(away.abbr)} ${clean(away.name)}</span><span>${clean(away.score??"-")}</span></div>
 <div class="teams"><span>${clean(home.abbr)} ${clean(home.name)}</span><span>${clean(home.score??"-")}</span></div>
 <div class="score">${clean(game.detail||game.state||"Scheduled")}</div>
 <p class="muted">Tap to view players</p>`;
+
 card.onclick=()=>loadGame(game.id,game);
-document.getElementById("games").appendChild(card);
+container.appendChild(card);
 });
+}
+
+async function changeRange(range){
+activeRange=range;
+customDate=null;
+updateTabs();
+document.getElementById("scheduleDate").value=localToday();
+await loadSchedule();
+}
+
+async function loadSchedule(){
+const version=++requestVersion;
+const message=document.getElementById("message");
+message.textContent="Loading NBA schedule...";
+document.getElementById("games").innerHTML="";
+
+try{
+let games=[];
+let label="";
+
+if(customDate){
+const d=new Date(customDate+"T12:00:00");
+games=await fetchSlate(dateString(d));
+games=games.map(game=>({...game,scheduleDate:dateString(d)}));
+label="Selected date: "+d.toLocaleDateString();
+}else if(activeRange==="today"){
+const date=localToday();
+games=await fetchSlate(dateString(new Date(date+"T12:00:00")));
+games=games.map(game=>({...game,scheduleDate:dateString(new Date(date+"T12:00:00"))}));
+label="Today's NBA schedule";
+}else if(activeRange==="recent"){
+games=await fetchDateRange(-3,-1);
+label="Games from the previous 3 days";
+}else{
+games=await fetchDateRange(1,14);
+label="Upcoming games for the next 14 days";
+}
+
+if(version!==requestVersion)return;
+document.getElementById("dateLabel").textContent=label;
+showGames(games);
 }catch(error){
+if(version!==requestVersion)return;
 message.textContent="Unable to load schedule. Please refresh.";
 }
+}
+
+function loadCustomDate(){
+customDate=document.getElementById("scheduleDate").value;
+if(!customDate)return;
+updateTabs();
+activeRange="custom";
+loadSchedule();
+}
+
+function shiftDate(amount){
+const input=document.getElementById("scheduleDate");
+const base=input.value||localToday();
+const d=addDays(base,amount);
+input.value=d.getFullYear()+"-"+
+String(d.getMonth()+1).padStart(2,"0")+"-"+
+String(d.getDate()).padStart(2,"0");
+loadCustomDate();
+}
+
+function goToday(){
+customDate=null;
+activeRange="today";
+document.getElementById("scheduleDate").value=localToday();
+updateTabs();
+loadSchedule();
 }
 
 async function loadGame(id,game){
 document.getElementById("selected").textContent="Loading player statistics and photos...";
 document.getElementById("players").innerHTML="";
 allPlayers=[];
+
 try{
 const response=await fetch(API+"/game?event="+encodeURIComponent(id));
 if(!response.ok)throw new Error();
 const data=await response.json();
 const teams=data.box_score?.players||[];
 
-const rosters=await Promise.all(
-teams.map(team=>getRoster(team.abbr))
-);
+const rosters=await Promise.all(teams.map(team=>getRoster(team.abbr)));
 
 teams.forEach((team,index)=>{
 (team.athletes||[]).forEach(player=>{
 if(player.dnp||!player.stats?.length)return;
+
 const values={};
 (team.columns||[]).forEach((column,i)=>{
 values[column]=player.stats[i]??"";
 });
+
 const roster=rosters[index]||{};
 const photo=roster[normalize(player.name)]||"";
+
 allPlayers.push({
 name:player.name,
 team:team.abbr,
@@ -194,6 +355,7 @@ values
 
 document.getElementById("selected").textContent=
 (game.away?.name||"Away")+" vs "+(game.home?.name||"Home");
+
 renderPlayers();
 }catch(error){
 document.getElementById("selected").textContent=
@@ -211,6 +373,7 @@ const query=document.getElementById("search").value.toLowerCase();
 const sort=document.getElementById("sort").value;
 const container=document.getElementById("players");
 container.innerHTML="";
+
 const filtered=allPlayers.filter(p=>p.name.toLowerCase().includes(query));
 filtered.sort((a,b)=>number(b.values[sort])-number(a.values[sort]));
 
@@ -223,6 +386,7 @@ filtered.forEach(player=>{
 const v=player.values;
 const card=document.createElement("div");
 card.className="player";
+
 const photo=player.photo?
 `<img src="${clean(player.photo)}" alt="${clean(player.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">`:"";
 
@@ -240,13 +404,13 @@ ${["PTS","REB","AST","3PT","STL","BLK","MIN","FG","FT"].map(key=>
 ).join("")}
 </div>
 </div>`;
-if(!player.photo){
-card.querySelector(".photo-fallback").style.display="block";
-}
+
+if(!player.photo)card.querySelector(".photo-fallback").style.display="block";
 container.appendChild(card);
 });
 }
 
+document.getElementById("scheduleDate").value=localToday();
 loadSchedule();
 </script>
 </body>
