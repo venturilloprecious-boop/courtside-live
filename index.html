@@ -1,37 +1,40 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>COURTSIDE LIVE</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#071426;color:#f5f7fb;font-family:Arial,sans-serif}
 header{padding:22px 16px;background:#0d2038;border-bottom:2px solid #19c783}
 header h1{margin:0;color:#20d997;letter-spacing:2px}
-header p{color:#9fb2c9;margin:7px 0 0}
+header p,.muted{color:#9fb2c9}
 main{max-width:1100px;margin:auto;padding:18px}
 h2{color:#20d997;font-size:19px}
-.panel,.game,.player{background:#10243d;border:1px solid #203c5b;border-radius:12px;padding:15px;margin:12px 0}
-.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-.game{cursor:pointer;margin:0}
-.game:active{border-color:#20d997}
-.teams{display:flex;justify-content:space-between;gap:10px;font-weight:bold}
-.score{font-size:23px;color:#20d997;margin-top:12px}
-.muted{color:#9fb2c9;font-size:13px}
+.panel{background:#10243d;border:1px solid #203c5b;border-radius:12px;padding:15px;margin:12px 0}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.game{background:#0a1a2d;border:1px solid #294766;border-radius:10px;padding:14px;cursor:pointer}
+.game:hover{border-color:#20d997}
+.teams{display:flex;justify-content:space-between;gap:8px;margin:7px 0;font-weight:bold}
+.score{color:#20d997;margin-top:10px}
 input,select,button{padding:12px;border-radius:8px;border:1px solid #294766;background:#0a1a2d;color:white}
 input{width:100%;margin:8px 0}
 button{cursor:pointer;background:#087f5b;border:0;font-weight:bold}
-button:disabled{opacity:.5}
 .controls{display:flex;gap:8px;flex-wrap:wrap}
-.controls select{flex:1;min-width:130px}
-.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-.player{margin:0}
-.player h3{margin:0 0 8px;color:#fff}
-.stats{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
-.stat{background:#0a1a2d;border-radius:7px;padding:7px;font-size:13px}
-.stat b{color:#20d997}
-#message{color:#f5c66b}
+.controls select{flex:1;min-width:140px}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px;margin-top:15px}
+.player{background:linear-gradient(145deg,#142d49,#0a1a2d);border:1px solid #294766;border-radius:15px;overflow:hidden}
+.photo-area{height:210px;background:linear-gradient(145deg,#183958,#071426);display:flex;justify-content:center;align-items:end;position:relative}
+.photo-area img{height:200px;max-width:95%;object-fit:contain;object-position:bottom}
+.photo-fallback{display:none;font-size:76px;color:#20d997;align-self:center}
+.player-info{padding:15px}
+.player h3{font-size:19px;margin:0 0 5px}
+.team-label{font-size:12px;color:#9fb2c9}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:13px}
+.stat{background:#071426;border-radius:8px;padding:9px 5px;text-align:center;font-size:12px;color:#9fb2c9}
+.stat b{display:block;color:#20d997;font-size:17px;margin-top:4px}
 footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
 </style>
 </head>
@@ -49,15 +52,14 @@ footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
 </section>
 
 <section class="panel">
-<h2>PLAYER STATISTICS</h2>
-<p class="muted">Select a game above to view its player box score.</p>
+<h2>PLAYER CARDS</h2>
+<p class="muted">Select a game to view player photos and statistics.</p>
 <input id="search" placeholder="Search player name..." oninput="renderPlayers()">
 <div class="controls">
 <select id="sort" onchange="renderPlayers()">
 <option value="PTS">Sort by Points</option>
 <option value="REB">Sort by Rebounds</option>
 <option value="AST">Sort by Assists</option>
-<option value="3PT">Sort by 3PT</option>
 <option value="STL">Sort by Steals</option>
 <option value="BLK">Sort by Blocks</option>
 </select>
@@ -67,27 +69,75 @@ footer{text-align:center;color:#71869e;padding:25px;font-size:12px}
 <div class="players" id="players"></div>
 </section>
 </main>
-<footer>COURTSIDE LIVE • Statistics only • Data provided by BTL DATA</footer>
+<footer>COURTSIDE LIVE • NBA Statistics</footer>
 
 <script>
 const API="https://courtside-live-api.venturilloprecious.workers.dev";
+const ESPN="https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/";
 let allPlayers=[];
-let selectedGame=null;
+let rosterCache={};
 
 document.getElementById("date").textContent=
-"Schedule date: "+new Date().toLocaleDateString();
+"Date: "+new Date().toLocaleDateString();
+
+function clean(value){
+return String(value??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function normalize(name){
+return String(name||"").toLowerCase()
+.replace(/[^a-z0-9]/g,"");
+}
+
+async function getRoster(abbr){
+const key=abbr.toLowerCase();
+if(rosterCache[key])return rosterCache[key];
+
+rosterCache[key]=(async()=>{
+try{
+const response=await fetch(ESPN+encodeURIComponent(key)+"/roster?limit=500");
+if(!response.ok)throw new Error("Roster unavailable");
+const data=await response.json();
+let athletes=data.athletes||[];
+let flat=[];
+
+athletes.forEach(item=>{
+if(Array.isArray(item.items)){
+flat.push(...item.items);
+}else{
+flat.push(item);
+}
+});
+
+const map={};
+flat.forEach(p=>{
+const name=p.displayName||p.fullName||p.name||"";
+const photo=p.headshot?.href||p.headshot||p.headshot_href||"";
+if(name&&photo){
+map[normalize(name)]=photo;
+}
+});
+return map;
+}catch(error){
+return {};
+}
+})();
+return rosterCache[key];
+}
 
 async function loadSchedule(){
 const message=document.getElementById("message");
 message.textContent="Loading NBA schedule...";
+document.getElementById("games").innerHTML="";
 try{
 const response=await fetch(API+"/slate");
-if(!response.ok) throw new Error("Schedule request failed");
+if(!response.ok)throw new Error();
 const data=await response.json();
 const games=data.games||[];
-document.getElementById("games").innerHTML="";
 if(!games.length){
-message.textContent="No games found for this schedule.";
+message.textContent="No games found.";
 return;
 }
 message.textContent=games.length+" games found.";
@@ -97,57 +147,63 @@ card.className="game";
 const away=game.away||{};
 const home=game.home||{};
 card.innerHTML=`
-<div class="teams">
-<span>${away.abbr||""} ${away.name||""}</span>
-<span>${away.score??"-"}</span>
-</div>
-<div class="teams">
-<span>${home.abbr||""} ${home.name||""}</span>
-<span>${home.score??"-"}</span>
-</div>
-<div class="score">${game.detail||game.state||"Scheduled"}</div>
-<p class="muted">Game ID: ${game.id}</p>
-`;
+<div class="teams"><span>${clean(away.abbr)} ${clean(away.name)}</span><span>${clean(away.score??"-")}</span></div>
+<div class="teams"><span>${clean(home.abbr)} ${clean(home.name)}</span><span>${clean(home.score??"-")}</span></div>
+<div class="score">${clean(game.detail||game.state||"Scheduled")}</div>
+<p class="muted">Tap to view players</p>`;
 card.onclick=()=>loadGame(game.id,game);
 document.getElementById("games").appendChild(card);
 });
 }catch(error){
-message.textContent="Unable to load schedule. Please refresh and try again.";
+message.textContent="Unable to load schedule. Please refresh.";
 }
 }
 
 async function loadGame(id,game){
-selectedGame=game;
-document.getElementById("selected").textContent="Loading player statistics...";
+document.getElementById("selected").textContent="Loading player statistics and photos...";
 document.getElementById("players").innerHTML="";
+allPlayers=[];
 try{
 const response=await fetch(API+"/game?event="+encodeURIComponent(id));
-if(!response.ok) throw new Error("Box score request failed");
+if(!response.ok)throw new Error();
 const data=await response.json();
-const box=data.box_score||{};
-allPlayers=[];
-(box.players||[]).forEach(team=>{
+const teams=data.box_score?.players||[];
+
+const rosters=await Promise.all(
+teams.map(team=>getRoster(team.abbr))
+);
+
+teams.forEach((team,index)=>{
 (team.athletes||[]).forEach(player=>{
-if(player.dnp||!player.stats||!player.stats.length)return;
+if(player.dnp||!player.stats?.length)return;
 const values={};
-team.columns.forEach((column,index)=>{
-values[column]=player.stats[index]??"";
+(team.columns||[]).forEach((column,i)=>{
+values[column]=player.stats[i]??"";
 });
+const roster=rosters[index]||{};
+const photo=roster[normalize(player.name)]||"";
 allPlayers.push({
 name:player.name,
 team:team.abbr,
 position:player.position,
+photo,
 values
 });
 });
 });
+
 document.getElementById("selected").textContent=
-(box.game?.away?.name||"Away")+" vs "+(box.game?.home?.name||"Home");
+(game.away?.name||"Away")+" vs "+(game.home?.name||"Home");
 renderPlayers();
 }catch(error){
 document.getElementById("selected").textContent=
 "Unable to load player statistics. Please try again.";
 }
+}
+
+function number(value){
+const n=parseFloat(String(value||"0").replace("+",""));
+return Number.isFinite(n)?n:0;
 }
 
 function renderPlayers(){
@@ -156,36 +212,42 @@ const sort=document.getElementById("sort").value;
 const container=document.getElementById("players");
 container.innerHTML="";
 const filtered=allPlayers.filter(p=>p.name.toLowerCase().includes(query));
-filtered.sort((a,b)=>
-(number(b.values[sort])-number(a.values[sort]))
-);
+filtered.sort((a,b)=>number(b.values[sort])-number(a.values[sort]));
+
 if(!filtered.length){
-container.innerHTML='<p class="muted">No player statistics to display. Select a game first.</p>';
+container.innerHTML='<p class="muted">Select a game to see player cards.</p>';
 return;
 }
+
 filtered.forEach(player=>{
 const v=player.values;
 const card=document.createElement("div");
 card.className="player";
+const photo=player.photo?
+`<img src="${clean(player.photo)}" alt="${clean(player.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">`:"";
+
 card.innerHTML=`
-<h3>${player.name}</h3>
-<p class="muted">${player.team} • ${player.position||""}</p>
+<div class="photo-area">
+${photo}
+<div class="photo-fallback">🏀</div>
+</div>
+<div class="player-info">
+<h3>${clean(player.name)}</h3>
+<div class="team-label">${clean(player.team)} • ${clean(player.position)}</div>
 <div class="stats">
-${["MIN","PTS","REB","AST","3PT","STL","BLK","FG","FT","+/-"].map(key=>
-`<span class="stat">${key}: <b>${v[key]||"0"}</b></span>`
+${["PTS","REB","AST","3PT","STL","BLK","MIN","FG","FT"].map(key=>
+`<div class="stat">${key}<b>${clean(v[key]||"0")}</b></div>`
 ).join("")}
+</div>
 </div>`;
+if(!player.photo){
+card.querySelector(".photo-fallback").style.display="block";
+}
 container.appendChild(card);
 });
-}
-
-function number(value){
-const parsed=parseFloat(String(value||"0").replace("+",""));
-return Number.isFinite(parsed)?parsed:0;
 }
 
 loadSchedule();
 </script>
 </body>
-  </html>
-  
+</html>
